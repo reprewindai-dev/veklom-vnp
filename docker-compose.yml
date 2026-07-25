@@ -4,10 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile
     image: veklom-vnp-standalone:latest
-    container_name: veklom-vnp-standalone-node
+    container_name: terminal-veklom
     restart: unless-stopped
     ports:
-      - "8089:8089"
+      - "80:80"
     environment:
       # Connect to the existing Postgres database running in the Coolify network
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be configured}
@@ -17,12 +17,12 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.vnp-standalone-http.entrypoints=http
-      - traefik.http.routers.vnp-standalone-http.rule=Host(`vnp.veklom.com`) && PathPrefix(`/`)
+      - traefik.http.routers.vnp-standalone-http.rule=Host(`terminal.veklom.com`) && PathPrefix(`/`)
       - traefik.http.routers.vnp-standalone-https.entrypoints=https
-      - traefik.http.routers.vnp-standalone-https.rule=Host(`vnp.veklom.com`) && PathPrefix(`/`)
+      - traefik.http.routers.vnp-standalone-https.rule=Host(`terminal.veklom.com`) && PathPrefix(`/`)
       - traefik.http.routers.vnp-standalone-https.tls=true
       - traefik.http.routers.vnp-standalone-https.tls.certresolver=letsencrypt
-      - traefik.http.services.vnp-standalone.loadbalancer.server.port=8089
+      - traefik.http.services.vnp-standalone.loadbalancer.server.port=80
     networks:
       - coolify
 

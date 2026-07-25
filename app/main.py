@@ -97,21 +97,13 @@ def create_app() -> FastAPI:
     app.include_router(batch_ingest.router)
     app.include_router(status_router.router)
 
+    from app.api.routers.protocol import router as protocol_router
+    app.include_router(protocol_router)
+
     if settings.demo_mode_active:
         from app import demo_runtime
 
         app.include_router(demo_runtime.router, prefix="/api/v1")
-
-    @app.get("/health")
-    async def health_check():
-        return {
-            "status": "healthy",
-            "service": "veklom-vnp",
-            "version": SERVICE_VERSION,
-            "environment": settings.vnp_env,
-            "demo_mode": settings.demo_mode_active,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
 
     @app.get("/ready")
     async def readiness_check():
@@ -325,4 +317,4 @@ app = create_app()
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8089, reload=True)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=80, reload=True)

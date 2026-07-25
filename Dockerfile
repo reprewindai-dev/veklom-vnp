@@ -25,7 +25,7 @@ COPY alembic.ini .
 COPY --from=frontend-builder /frontend/dist /app/frontend/dist
 
 # Expose the standalone VNP port
-EXPOSE 8089
+EXPOSE 80
 
 # Run the FastAPI server
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8089"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "80"]
