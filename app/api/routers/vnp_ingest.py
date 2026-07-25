@@ -170,7 +170,8 @@ async def ingest_heartbeat(
     if heartbeat.timestamp > now + timedelta(minutes=2):
         raise HTTPException(status_code=400, detail="future_timestamp")
     if heartbeat.timestamp < now - timedelta(minutes=15):
-        raise HTTPException(status_code=400, detail="stale_heartbeat")
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=202, content={"status": "ignored", "detail": "stale_heartbeat"})
 
     node_id = uuid.UUID(heartbeat.node_id)
     node_result = await db.execute(select(Node).where(Node.id == node_id))
@@ -207,7 +208,8 @@ async def ingest_heartbeat(
         select(NodeHeartbeat.id).where(NodeHeartbeat.heartbeat_id == heartbeat.heartbeat_id)
     )
     if duplicate.first():
-        raise HTTPException(status_code=409, detail="duplicate_heartbeat")
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=200, content={"status": "already_seen", "detail": "duplicate_heartbeat"})
     latest = await db.execute(
         select(NodeHeartbeat)
         .where(NodeHeartbeat.node_id == node.id)
@@ -216,7 +218,8 @@ async def ingest_heartbeat(
     )
     previous = latest.scalar_one_or_none()
     if previous and heartbeat.sequence <= previous.sequence:
-        raise HTTPException(status_code=409, detail="non_monotonic_sequence")
+        from fastapi.responses import JSONResponse
+        return JSONResponse(status_code=202, content={"status": "ignored", "detail": "non_monotonic_sequence"})
 
     db.add(
         NodeHeartbeat(
