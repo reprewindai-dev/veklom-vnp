@@ -277,8 +277,8 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
             "freshness_state": "fresh" if last_heartbeat else "missing",
             "registration_status": node.registration_status,
             "configuration_incomplete": missing_config,
-            "latency": 0,
-            "throughput": 0,
+            "latency": None,
+            "throughput": None,
             "status": operational_state,
             "activeCycles": observation_count,
         })
@@ -306,8 +306,8 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
                 "freshness_state": "missing",
                 "registration_status": "configuration_incomplete",
                 "configuration_incomplete": ["node_registration"],
-                "latency": 0,
-                "throughput": 0,
+                "latency": None,
+                "throughput": None,
                 "status": "Config Incomplete",
                 "activeCycles": 0,
             }

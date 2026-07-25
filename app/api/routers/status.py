@@ -83,12 +83,11 @@ def _freshness(last_event: Optional[datetime]) -> Optional[int]:
 
 def _methodology_capability(section: str, status: str) -> CapabilityStatus:
     capability_id = VNP_METHODOLOGY_CAPABILITY_MAP[section]
-    operational_state = "Connected" if status == "Live" else status
     return CapabilityStatus(
         capability_id=capability_id,
         implementation_state=status,
-        operational_state=operational_state,
-        evidence_count=1,
+        operational_state="Insufficient Evidence",
+        evidence_count=0,
         last_successful_event=None,
         freshness_seconds=None,
         reason=f"BYOS methodology reports '{section}' as {status}",
@@ -129,6 +128,8 @@ async def _evidence_capability(
 ) -> CapabilityStatus:
     count = (await db.execute(select(func.count()).select_from(model))).scalar_one()
     last_event = (await db.execute(select(func.max(timestamp_column)))).scalar_one()
+    freshness = _freshness(last_event)
+    
     if count == 0:
         return CapabilityStatus(
             capability_id=capability_id,
@@ -140,13 +141,26 @@ async def _evidence_capability(
             reason=no_evidence_reason,
             required_configuration=required_configuration,
         )
+        
+    if freshness is not None and freshness > 86400:
+        return CapabilityStatus(
+            capability_id=capability_id,
+            implementation_state="Partially Implemented",
+            operational_state="Insufficient Evidence",
+            evidence_count=count,
+            last_successful_event=last_event.isoformat() if last_event else None,
+            freshness_seconds=freshness,
+            reason="Evidence too old (> 24h)",
+            required_configuration=required_configuration,
+        )
+
     return CapabilityStatus(
         capability_id=capability_id,
         implementation_state="Partially Implemented",
         operational_state="Connected",
         evidence_count=count,
         last_successful_event=last_event.isoformat() if last_event else None,
-        freshness_seconds=_freshness(last_event),
+        freshness_seconds=freshness,
         reason=f"{count} evidence records in database",
         required_configuration=[],
     )
@@ -171,9 +185,19 @@ async def _byos_node_registry_capability(settings) -> CapabilityStatus:
             )
         response.raise_for_status()
         topology = response.json().get("topology", {})
-        active_nodes = int(topology.get("activeNodes") or 0)
-        expected_nodes = int(topology.get("expectedNodes") or 5)
+        expected_nodes = int(topology.get("expectedNodes") or 0)
         nodes = topology.get("nodes") or []
+        
+        active_nodes = 0
+        for node in nodes:
+            hb = node.get("lastHeartbeat")
+            if hb:
+                try:
+                    dt = datetime.fromisoformat(hb.replace('Z', '+00:00'))
+                    if _freshness(dt) is not None and _freshness(dt) <= 86400:
+                        active_nodes += 1
+                except Exception:
+                    pass
         keyed_nodes = sum(1 for node in nodes if int(node.get("activeKeyCount") or 0) > 0)
         fresh_nodes = sum(1 for node in nodes if node.get("lastHeartbeat"))
         last_heartbeat = max(
@@ -246,8 +270,7 @@ async def get_capabilities(db: AsyncSession = Depends(get_db)) -> CapabilityStat
             ),
         ):
             capabilities.append(
-                byos_methodology.get(capability_id)
-                or await _evidence_capability(
+                await _evidence_capability(
                     db,
                     capability_id,
                     model,
@@ -278,8 +301,7 @@ async def get_capabilities(db: AsyncSession = Depends(get_db)) -> CapabilityStat
     except Exception:
         db_reachable = False
         capabilities = [
-            byos_methodology.get(capability_id)
-            or CapabilityStatus(
+            CapabilityStatus(
                 capability_id=capability_id,
                 implementation_state="Partially Implemented",
                 operational_state="Disconnected",
