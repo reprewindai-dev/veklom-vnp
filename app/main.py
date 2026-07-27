@@ -169,6 +169,9 @@ def create_app() -> FastAPI:
             }
             for region, count, last in rows
         ]
+        signed_probe_ingestion = (
+            "CONNECTED_UNVERIFIED" if regions else "NO_VERIFIED_OBSERVATIONS"
+        )
 
         return {
             "topology": {
@@ -182,7 +185,8 @@ def create_app() -> FastAPI:
                     else "BYOS topology unavailable; no standalone region observations recorded."
                 ],
                 "ledgerFeed": [],
-                "totalSettledUsd": 0.0,
+                "totalSettledUsd": None,
+                "settlementEvidenceStatus": "UNAVAILABLE",
                 "activeNodes": 0,
                 "expectedNodes": 5,
                 "isActiveStorm": False,
@@ -190,7 +194,7 @@ def create_app() -> FastAPI:
                 "node_registry": "Disconnected",
                 "securityLevel": "VNP Methodology v1.0",
                 "features": {
-                    "signed_probe_ingestion": "Connected",
+                    "signed_probe_ingestion": signed_probe_ingestion,
                     "node_heartbeats": "Disconnected",
                     "vdf_time_lock": "Methodology Target",
                     "zk_snark_ready": "Methodology Target",

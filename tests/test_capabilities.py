@@ -68,6 +68,11 @@ def test_topology_reports_no_fictional_nodes():
         assert "poolUtilization" not in region
     for node in topology.get("nodes", []):
         assert node["status_str"] in ("Connected", "Disconnected", "Config Incomplete", "Partially Implemented")
+    assert topology["totalSettledUsd"] is None
+    assert topology["settlementEvidenceStatus"] == "UNAVAILABLE"
+    assert topology["features"]["signed_probe_ingestion"] == (
+        "CONNECTED_UNVERIFIED" if topology.get("regions") else "NO_VERIFIED_OBSERVATIONS"
+    )
 
 
 @requires_database
