@@ -17,10 +17,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -274,6 +275,52 @@ def create_app() -> FastAPI:
             },
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
+
+    INTERNAL_ROUTING = {
+        "capi": "http://capi-container:3003",
+        "control": "http://control-plane:3002",
+        "abide": "http://abide-node:3009",
+        "gnomledger": "http://gnomledger-api-1:8001",
+        "cappo": "http://cappo-backend-node:8002",
+        "byos": "http://n13gp1nhrcdp0hvazvbnlxru-213557155694:8088",
+        "lockerphycer": "http://lockerphycer-api:8092",
+        "apex": "http://apex-blueprint:3011",
+    }
+
+    @app.api_route("/proxy/{service}/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+    async def proxy(service: str, path: str, request: Request):
+        target_base = INTERNAL_ROUTING.get(service)
+        if not target_base:
+            return Response(content="Service not found", status_code=404)
+            
+        url = f"{target_base}/{path}"
+        if request.url.query:
+            url += f"?{request.url.query}"
+            
+        client = httpx.AsyncClient(timeout=30.0)
+        
+        headers = dict(request.headers)
+        headers.pop("host", None)
+        
+        req = client.build_request(
+            request.method,
+            url,
+            headers=headers,
+            content=await request.body()
+        )
+        
+        try:
+            resp = await client.send(req, stream=True)
+            return StreamingResponse(
+                resp.aiter_raw(),
+                status_code=resp.status_code,
+                headers=dict(resp.headers),
+                background=BackgroundTask(resp.aclose)
+            )
+        except Exception as e:
+            await client.aclose()
+            logger.error("Proxy error to %s: %s", service, e)
+            return Response(content="Gateway Error", status_code=502)
 
     frontend_dist = os.path.join(
         os.path.dirname(os.path.dirname(__file__)), "frontend", "dist"
