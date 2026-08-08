@@ -42,8 +42,11 @@ class SignatureBlock(BaseModel):
     sig: str
 
 class ProbeEventItem(BaseModel):
+    schema_version: str
     event_id: str
     event_type: str
+    timestamp: datetime
+    nonce: str
     occurred_at: datetime
     producer: Dict[str, Any]
     target: Dict[str, Any]
@@ -119,8 +122,11 @@ class UsageCommercial(BaseModel):
     currency: str = "USD"
 
 class UsageEventItem(BaseModel):
+    schema_version: str
     event_id: str
     event_type: str
+    timestamp: datetime
+    nonce: str
     occurred_at: datetime
     customer_id: str
     project_id: str
