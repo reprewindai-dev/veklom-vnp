@@ -231,6 +231,7 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
     registered_nodes = result.scalars().all()
     
     nodes = []
+    now = datetime.now(timezone.utc)
     for node in registered_nodes:
         heartbeat_result = await db.execute(
             select(func.max(NodeHeartbeat.timestamp)).where(NodeHeartbeat.node_id == node.id)
@@ -250,9 +251,15 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
             )
             if not value
         ]
+        
+        is_fresh = False
+        if last_heartbeat:
+            last_heartbeat_aware = last_heartbeat.replace(tzinfo=timezone.utc) if last_heartbeat.tzinfo is None else last_heartbeat
+            is_fresh = (now - last_heartbeat_aware).total_seconds() <= 86400
+
         operational_state = (
             "Live"
-            if not missing_config and last_heartbeat and observation_count > 0
+            if not missing_config and is_fresh and observation_count > 0
             else "Config Incomplete"
             if missing_config
             else "Insufficient Evidence"
@@ -274,11 +281,11 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
             "key_status": getattr(node, "key_status", "configuration_incomplete"),
             "last_signed_heartbeat": last_heartbeat.isoformat() if last_heartbeat else None,
             "health_state": node.health_state,
-            "freshness_state": "fresh" if last_heartbeat else "missing",
+            "freshness_state": "fresh" if is_fresh else "missing",
             "registration_status": node.registration_status,
             "configuration_incomplete": missing_config,
-            "latency": 0,
-            "throughput": 0,
+            "latency": None,
+            "throughput": None,
             "status": operational_state,
             "activeCycles": observation_count,
         })
@@ -306,8 +313,8 @@ async def get_nexus_nodes(db: AsyncSession = Depends(get_db)):
                 "freshness_state": "missing",
                 "registration_status": "configuration_incomplete",
                 "configuration_incomplete": ["node_registration"],
-                "latency": 0,
-                "throughput": 0,
+                "latency": None,
+                "throughput": None,
                 "status": "Config Incomplete",
                 "activeCycles": 0,
             }

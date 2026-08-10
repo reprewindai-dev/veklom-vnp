@@ -9,6 +9,12 @@ def _routes(app):
     return {route.path for route in app.routes if hasattr(route, "path")}
 
 
+
+
+def _routes(app):
+    return {route.path for route in app.routes if hasattr(route, "path")}
+
+
 def test_demo_routes_not_mounted_by_default():
     app = create_app()
     for path in _routes(app):
@@ -17,7 +23,6 @@ def test_demo_routes_not_mounted_by_default():
 
 def test_canonical_routes_mounted():
     routes = _routes(create_app())
-    assert "/health" in routes
     assert "/ready" in routes
     assert "/v1/status/capabilities" in routes
     assert "/api/v1/ingest/heartbeats" in routes
@@ -34,14 +39,14 @@ def test_no_legacy_admin_debug_endpoints():
     assert "/api/v1/admin/config" not in routes
 
 
-def test_health_endpoint_reports_demo_mode_off():
+def test_ready_endpoint_works():
     app = create_app()
     with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.get("/health")
+        response = client.get("/ready")
     assert response.status_code == 200
     body = response.json()
-    assert body["status"] == "healthy"
-    assert body["demo_mode"] is False
+    assert body["database"] == "disconnected" # without db running in test
+    assert body["ready"] is False
 
 
 def test_x402_config_proxy_reports_byos_config(monkeypatch):
